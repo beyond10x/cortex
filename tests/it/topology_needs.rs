@@ -3,8 +3,12 @@
 //! declared system provides it, `topology/unprovided.yaml` when none does.
 //!
 //! - A provided need's edge cites its provider by path, line and a 40-hex commit.
-//! - The section "Needs no declared system provides" of `epic:weft-hosted-cortex` lists the
-//!   capability ids of `topology/unprovided.yaml`, no more and no fewer.
+//! - No system file declares the capability of an unprovided need; otherwise `topospec validate`
+//!   reports fewer TS002 lines than `topology/unprovided.yaml` has edges.
+//!
+//! The list in `epic:weft-hosted-cortex` ("Needs no declared system provides") is a copy for
+//! readers and is not read here: a pull request that changes only a planning file skips the
+//! tests (`.github/scripts/scope.sh`), so a test that read one could go red on `main`.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
@@ -14,8 +18,6 @@ use serde_yaml_ng::Value;
 
 const PROVIDED: &str = "topology/ecosystem.yaml";
 const UNPROVIDED: &str = "topology/unprovided.yaml";
-const EPIC: &str = ".engineering/planning/epic/weft-hosted-cortex.md";
-const EPIC_SECTION: &str = "## Needs no declared system provides";
 
 const NEEDS: [&str; 5] = [
     "credential-custody",
@@ -76,20 +78,6 @@ fn need_of(capability: &str) -> &str {
     capability.rsplit('/').next().unwrap_or(capability)
 }
 
-/// The capability ids the epic's section lists, one `` - `<id>` `` line each.
-fn epic_list(read: &dyn Fn(&str) -> String) -> Option<BTreeSet<String>> {
-    let body = read(EPIC);
-    let start = body.find(EPIC_SECTION)? + EPIC_SECTION.len();
-    let rest = &body[start..];
-    let section = &rest[..rest.find("\n## ").unwrap_or(rest.len())];
-    let item = Regex::new(r"(?m)^- `([^`]+)`\s*$").expect("pattern");
-    Some(
-        item.captures_iter(section)
-            .map(|c| c[1].to_string())
-            .collect(),
-    )
-}
-
 /// Every way the two files and the epic disagree with the story; empty when they agree.
 fn check(read: &dyn Fn(&str) -> String) -> Vec<String> {
     let (provided, unprovided) = match (needs_in(read, PROVIDED), needs_in(read, UNPROVIDED)) {
@@ -131,19 +119,51 @@ fn check(read: &dyn Fn(&str) -> String) -> Vec<String> {
             ));
         }
     }
-    match epic_list(read) {
-        None => problems.push(format!("{EPIC}: no section {EPIC_SECTION:?}")),
-        Some(listed) => {
-            let held: BTreeSet<String> = unprovided.keys().cloned().collect();
-            for c in held.difference(&listed) {
-                problems.push(format!("{EPIC}: {c} is in {UNPROVIDED} but not listed"));
-            }
-            for c in listed.difference(&held) {
-                problems.push(format!("{EPIC}: {c} is listed but not in {UNPROVIDED}"));
+    match declared_capabilities(read) {
+        Err(e) => problems.push(e),
+        Ok(declared) => {
+            for capability in unprovided.keys().filter(|c| declared.contains(*c)) {
+                problems.push(format!(
+                    "{UNPROVIDED}: {capability} is declared by a system under topology/, so the need is provided"
+                ));
             }
         }
     }
     problems
+}
+
+/// The capability ids the system files of `topology/unprovided.yaml` declare.
+fn declared_capabilities(read: &dyn Fn(&str) -> String) -> Result<BTreeSet<String>, String> {
+    let parse = |path: &str| -> Result<Value, String> {
+        serde_yaml_ng::from_str(&read(path)).map_err(|e| format!("{path}: {e}"))
+    };
+    let mut out = BTreeSet::new();
+    for file in parse(UNPROVIDED)?
+        .get("system_files")
+        .and_then(Value::as_sequence)
+        .into_iter()
+        .flatten()
+    {
+        let path = format!("topology/{}", file.as_str().unwrap_or_default());
+        for system in parse(&path)?
+            .get("systems")
+            .and_then(Value::as_sequence)
+            .into_iter()
+            .flatten()
+        {
+            for capability in system
+                .get("capabilities")
+                .and_then(Value::as_sequence)
+                .into_iter()
+                .flatten()
+            {
+                if let Some(id) = capability.get("id").and_then(Value::as_str) {
+                    out.insert(id.to_string());
+                }
+            }
+        }
+    }
+    Ok(out)
 }
 
 /// `text` without the `requires_capability` edge whose target is `capability`: the edge's
@@ -199,7 +219,7 @@ fn capability_of(need: &str) -> String {
 }
 
 #[test]
-fn each_need_is_in_exactly_one_file_and_the_epic_lists_the_unprovided() {
+fn each_need_is_in_exactly_one_file() {
     let problems = check(&read_tree);
     assert!(problems.is_empty(), "{}", problems.join("\n"));
 }
@@ -260,28 +280,22 @@ fn a_provided_need_without_a_citation_is_named() {
     );
 }
 
+/// Adversary: the story's Acceptance has `topospec validate --strict --spec
+/// topology/unprovided.yaml` exit 2 with one TS002 line per edge in that file. With
+/// `b10x:host/egress` declared on a system (Connectors here), topospec prints 3 TS002 lines for
+/// the 4 edges, and the check, which reads no system file, still passes.
 #[test]
-fn the_epic_list_differs_from_the_unprovided_file() {
-    let listed = epic_list(&read_tree).expect("the section");
-    let dropped = listed.iter().next().expect("one listed need").clone();
-    let body = read_tree(EPIC).replace(&format!("- `{dropped}`\n"), "");
-    let problems = check(&with(EPIC, body));
-    assert!(
-        problems
-            .iter()
-            .any(|p| p.contains(&format!("{dropped} is in {UNPROVIDED} but not listed"))),
-        "{problems:?}"
+fn adv_an_unprovided_need_whose_capability_a_system_declares_is_named() {
+    let path = "topology/systems/connectors.yaml";
+    let body = read_tree(path);
+    assert_eq!(body.matches("    capabilities:\n").count(), 1, "{path}");
+    let body = body.replace(
+        "    capabilities:\n",
+        "    capabilities:\n      - {id: b10x:host/egress, context: network}\n",
     );
-
-    let body = read_tree(EPIC).replace(
-        &format!("- `{dropped}`\n"),
-        &format!("- `{dropped}`\n- `b10x:host/gpu`\n"),
-    );
-    let problems = check(&with(EPIC, body));
+    let problems = check(&with(path, body));
     assert!(
-        problems
-            .iter()
-            .any(|p| p.contains("b10x:host/gpu is listed but not in")),
-        "{problems:?}"
+        problems.iter().any(|p| p.contains("egress")),
+        "b10x:host/egress declared on b10x:connectors and still in {UNPROVIDED}: {problems:?}"
     );
 }

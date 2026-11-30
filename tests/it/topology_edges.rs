@@ -4,7 +4,9 @@
 //! - Every contract and edge the story names is declared, and every edge resolves to a declared
 //!   system, contract or capability (TopoSpec's TS002, checked here because the gate has no
 //!   `topospec`).
-//! - The EKR version of `b10x:ekr/cli` equals the version at each of the 7 EKR pin sites.
+//! - Each edge targets what the story names; no id is declared twice (TopoSpec's TS001).
+//! - The EKR version of `b10x:ekr/cli` equals the version at each of the 7 EKR pin sites, and
+//!   every other versioned `b10x:ekr/*` contract names the same version.
 //! - The ESS version of `b10x:ess/generate` equals `requires:` in `spec/ess-inputs.yaml`.
 //!
 //! The checks run over a reader of repository files, so each case below changes one file in
@@ -29,15 +31,32 @@ const CONTRACTS: [&str; 8] = [
     "b10x:cortex/ask",
 ];
 
-const EDGES: [&str; 8] = [
-    "b10x:cortex-calls-ekr",
-    "b10x:cortex-calls-connectors",
-    "b10x:cortex-uses-ekr-cli",
-    "b10x:cortex-uses-ekr-extraction-document",
-    "b10x:cortex-uses-ekr-session",
-    "b10x:cortex-uses-connectors-cli",
-    "b10x:cortex-uses-ess-generate",
-    "b10x:cortex-generated-from-ess",
+/// Each edge the story names: (id, target kind, target id).
+const EDGES: [(&str, &str, &str); 8] = [
+    ("b10x:cortex-calls-ekr", "system", "b10x:ekr"),
+    ("b10x:cortex-calls-connectors", "system", "b10x:connectors"),
+    ("b10x:cortex-uses-ekr-cli", "contract", "b10x:ekr/cli"),
+    (
+        "b10x:cortex-uses-ekr-extraction-document",
+        "contract",
+        "b10x:ekr/extraction-document",
+    ),
+    (
+        "b10x:cortex-uses-ekr-session",
+        "contract",
+        "b10x:ekr/session",
+    ),
+    (
+        "b10x:cortex-uses-connectors-cli",
+        "contract",
+        "b10x:connectors/cli",
+    ),
+    (
+        "b10x:cortex-uses-ess-generate",
+        "contract",
+        "b10x:ess/generate",
+    ),
+    ("b10x:cortex-generated-from-ess", "system", "b10x:ess"),
 ];
 
 /// The contract whose reference carries the EKR pin, and the one that carries the ESS pin.
@@ -61,13 +80,8 @@ const EKR_SITES: [(&str, &[&str]); 7] = [
     ),
     ("tests/common/mod.rs", &[r#"ekr: \{\{version: "([^"]+)""#]),
     (
-        "AGENTS.md",
-        &[
-            r"default the (\S+) binary",
-            r"\.cache/cortex/bin/([^/]+)/bin/ekr",
-            r"--tag (\S+) --bin ekr",
-            r"target/ekr-([^/]+)/bin/ekr",
-        ],
+        "website/docs/spec-file.md",
+        &[r#"ekr: \{version: "([^"]+)"\}"#],
     ),
     (
         "website/docs/commands.md",
@@ -105,6 +119,8 @@ struct Declaration {
     contracts: BTreeMap<String, String>,
     /// Edge id → (target kind, target id).
     edges: BTreeMap<String, (String, String)>,
+    /// Each system, capability, contract or edge id declared more than once.
+    duplicates: Vec<String>,
 }
 
 fn yaml(read: &dyn Fn(&str) -> String, path: &str) -> Result<Value, String> {
@@ -125,6 +141,7 @@ fn declaration(read: &dyn Fn(&str) -> String) -> Result<Declaration, String> {
         capabilities: BTreeSet::new(),
         contracts: BTreeMap::new(),
         edges: BTreeMap::new(),
+        duplicates: Vec::new(),
     };
     let files = eco
         .get("system_files")
@@ -139,14 +156,19 @@ fn declaration(read: &dyn Fn(&str) -> String) -> Result<Declaration, String> {
             .into_iter()
             .flatten()
         {
-            d.systems.insert(text(system, "id"));
+            if !d.systems.insert(text(system, "id")) {
+                d.duplicates.push(format!("system {}", text(system, "id")));
+            }
             for capability in system
                 .get("capabilities")
                 .and_then(Value::as_sequence)
                 .into_iter()
                 .flatten()
             {
-                d.capabilities.insert(text(capability, "id"));
+                if !d.capabilities.insert(text(capability, "id")) {
+                    d.duplicates
+                        .push(format!("capability {}", text(capability, "id")));
+                }
             }
             for contract in system
                 .get("contracts")
@@ -154,8 +176,13 @@ fn declaration(read: &dyn Fn(&str) -> String) -> Result<Declaration, String> {
                 .into_iter()
                 .flatten()
             {
-                d.contracts
-                    .insert(text(contract, "id"), text(contract, "reference"));
+                if d.contracts
+                    .insert(text(contract, "id"), text(contract, "reference"))
+                    .is_some()
+                {
+                    d.duplicates
+                        .push(format!("contract {}", text(contract, "id")));
+                }
             }
         }
     }
@@ -166,10 +193,15 @@ fn declaration(read: &dyn Fn(&str) -> String) -> Result<Declaration, String> {
         .flatten()
     {
         let target = edge.get("target").cloned().unwrap_or(Value::Null);
-        d.edges.insert(
-            text(edge, "id"),
-            (text(&target, "kind"), text(&target, "id")),
-        );
+        if d.edges
+            .insert(
+                text(edge, "id"),
+                (text(&target, "kind"), text(&target, "id")),
+            )
+            .is_some()
+        {
+            d.duplicates.push(format!("edge {}", text(edge, "id")));
+        }
     }
     Ok(d)
 }
@@ -232,9 +264,16 @@ fn check(read: &dyn Fn(&str) -> String) -> Vec<String> {
             problems.push(format!("topology/: contract {id} is not declared"));
         }
     }
-    for id in EDGES {
-        if !d.edges.contains_key(id) {
-            problems.push(format!("{ECOSYSTEM}: edge {id} is not declared"));
+    for dup in &d.duplicates {
+        problems.push(format!("topology/: {dup} is declared more than once"));
+    }
+    for (id, kind, target) in EDGES {
+        match d.edges.get(id) {
+            None => problems.push(format!("{ECOSYSTEM}: edge {id} is not declared")),
+            Some((k, t)) if (k.as_str(), t.as_str()) != (kind, target) => problems.push(format!(
+                "{ECOSYSTEM}: edge {id} targets {k} {t}, not {kind} {target}"
+            )),
+            Some(_) => {}
         }
     }
     for (id, (kind, target)) in &d.edges {
@@ -254,6 +293,14 @@ fn check(read: &dyn Fn(&str) -> String) -> Vec<String> {
         Some(want) => {
             for (path, patterns) in EKR_SITES {
                 problems.extend(site_problems(read, path, patterns, &want, "EKR pin"));
+            }
+            for (id, reference) in &d.contracts {
+                let versioned = reference.split_once('@').map(|(_, v)| v);
+                if id.starts_with("b10x:ekr/") && versioned.is_some_and(|v| v != want) {
+                    problems.push(format!(
+                        "topology/: {id} names {reference}, the EKR pin is {want}"
+                    ));
+                }
             }
         }
         None => problems.push(format!("topology/: {EKR_CLI} names no version after `@`")),
@@ -311,7 +358,7 @@ fn a_missing_contract_is_named() {
 #[test]
 fn a_missing_edge_is_named() {
     let body = read_tree(ECOSYSTEM);
-    for id in EDGES {
+    for (id, _, _) in EDGES {
         let declared = format!("- id: {id}\n");
         assert!(body.contains(&declared), "{ECOSYSTEM} declares {id}");
         let renamed = body.replace(&declared, &format!("- id: {id}-gone\n"));
@@ -403,4 +450,134 @@ fn a_site_that_no_longer_matches_is_named() {
             .any(|p| p.starts_with(path) && p.contains("no EKR pin found")),
         "{problems:?}"
     );
+}
+
+/// Adversary: the story's Work gives `b10x:ekr/session` the reference `ekr-session@<EKR pin>`;
+/// a session version that drifts from the pin must be named like the `b10x:ekr/cli` one.
+#[test]
+fn adv_a_changed_ekr_session_version_is_named() {
+    let pin = tree_version(EKR_CLI);
+    let path = "topology/systems/ekr.yaml";
+    let body = read_tree(path);
+    let declared = format!("reference: ekr-session@{pin}}}");
+    assert!(body.contains(&declared), "{path} declares {declared}");
+    let problems = check(&with(
+        path,
+        body.replace(&declared, "reference: ekr-session@0.0.1}"),
+    ));
+    assert!(
+        problems.iter().any(|p| p.contains("b10x:ekr/session")),
+        "ekr-session@0.0.1 against the pin {pin} passed: {problems:?}"
+    );
+}
+
+/// Adversary: a contract id declared twice is refused by `topospec validate --strict` (TS001,
+/// exit 2); the check keeps the last of the two in a map and reads only its version.
+#[test]
+fn adv_a_contract_declared_twice_is_named() {
+    let pin = tree_version(EKR_CLI);
+    let path = "topology/systems/ekr.yaml";
+    let body = read_tree(path);
+    let declared = format!(
+        "      - {{id: b10x:ekr/cli, kind: cli, stability: unstable, reference: ekr@{pin}}}\n"
+    );
+    assert!(body.contains(&declared), "{path} declares b10x:ekr/cli");
+    let stale =
+        "      - {id: b10x:ekr/cli, kind: cli, stability: unstable, reference: ekr@0.0.1}\n";
+    let problems = check(&with(
+        path,
+        body.replace(&declared, &format!("{stale}{declared}")),
+    ));
+    assert!(
+        problems.iter().any(|p| p.contains("b10x:ekr/cli")),
+        "b10x:ekr/cli declared twice (ekr@0.0.1 and ekr@{pin}) passed: {problems:?}"
+    );
+}
+
+/// Adversary: an edge id declared twice is refused by `topospec validate --strict` (TS001,
+/// exit 2); the check keeps the last of the two in a map.
+#[test]
+fn adv_an_edge_declared_twice_is_named() {
+    let body = read_tree(ECOSYSTEM)
+        + "  - id: b10x:cortex-uses-ekr-cli\n    type: uses_contract\n    \
+           source: {kind: system, id: b10x:cortex}\n    \
+           target: {kind: contract, id: b10x:ekr/session}\n";
+    let problems = check(&with(ECOSYSTEM, body));
+    assert!(
+        problems
+            .iter()
+            .any(|p| p.contains("b10x:cortex-uses-ekr-cli")),
+        "b10x:cortex-uses-ekr-cli declared twice passed: {problems:?}"
+    );
+}
+
+/// Adversary: the story names one `uses_contract` edge per upstream contract. With
+/// `b10x:cortex-uses-ekr-cli` pointed at `b10x:ekr/session`, no edge uses `b10x:ekr/cli`, and
+/// every id still resolves.
+#[test]
+fn adv_an_edge_pointed_at_another_contract_is_named() {
+    let from = "target: {kind: contract, id: b10x:ekr/cli}";
+    let body = read_tree(ECOSYSTEM);
+    assert_eq!(body.matches(from).count(), 1, "{ECOSYSTEM}: {from}");
+    let problems = check(&with(
+        ECOSYSTEM,
+        body.replace(from, "target: {kind: contract, id: b10x:ekr/session}"),
+    ));
+    assert!(
+        problems
+            .iter()
+            .any(|p| p.contains("b10x:cortex-uses-ekr-cli")),
+        "b10x:cortex-uses-ekr-cli targeting b10x:ekr/session passed: {problems:?}"
+    );
+}
+
+/// Adversary: `website/docs/spec-file.md` gives users the spec's `ekr:` line to copy; the version
+/// in it is the binary `cortex create` resolves and checks (`src/main.rs` `resolve_bin`,
+/// `check_version`), so it decides what a user's instance runs, and it is held by nothing.
+#[test]
+fn adv_the_spec_file_page_names_the_pin() {
+    let pin = tree_version(EKR_CLI);
+    let path = "website/docs/spec-file.md";
+    let body = read_tree(path);
+    let line = format!("ekr: {{version: \"{pin}\"}}");
+    assert_eq!(body.matches(&line).count(), 1, "{path}: {line}");
+    let problems = check(&with(
+        path,
+        body.replace(&line, "ekr: {version: \"0.0.1\"}"),
+    ));
+    assert!(
+        problems.iter().any(|p| p.starts_with(path)),
+        "{path} naming ekr 0.0.1 against the pin {pin} passed: {problems:?}"
+    );
+}
+
+/// Adversary: `.github/scripts/scope.sh` lets a pull request that changes only planning and
+/// prose skip `task check`. No EKR pin site may be such a file, or a pull request that changes
+/// only its version merges without this check having run.
+#[test]
+fn adv_a_pull_request_changing_only_an_ekr_pin_site_runs_the_gate() {
+    use std::io::Write;
+    use std::process::{Command, Stdio};
+    let script = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(".github/scripts/scope.sh");
+    for (path, _) in EKR_SITES {
+        let mut child = Command::new("/bin/sh")
+            .arg(&script)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .spawn()
+            .unwrap();
+        child
+            .stdin
+            .take()
+            .unwrap()
+            .write_all(format!("{path}\n").as_bytes())
+            .unwrap();
+        let out = child.wait_with_output().unwrap();
+        assert!(out.status.success());
+        assert_eq!(
+            String::from_utf8(out.stdout).unwrap().trim(),
+            "run",
+            "a pull request changing only {path} skips task check"
+        );
+    }
 }

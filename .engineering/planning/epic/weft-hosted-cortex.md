@@ -8,7 +8,7 @@ summary: weft places, provisions, schedules, watches and removes cortex instance
 relations:
 - serves: vision:self-updating-instances
 - informed_by: epic:periodic-collection-reconcile
-revision: 2
+revision: 3
 ---
 ## Outcome
 
@@ -116,13 +116,18 @@ credential; a multi-tenant cortex serving several instances from one process.
 
 ## Needs no declared system provides
 
-Of the five needs of "What it needs from its host", one has a provider declared under `topology/`:
+`topology/` declares five host needs of a placed cortex, each a `requires_capability` edge:
+credential custody, a model route, a PostgreSQL store (only for a `postgres` store), a home volume
+and egress (the bullets of "What it needs from its host" name four of them; the PostgreSQL store is
+the database a `postgres` spec needs). One has a provider declared under `topology/`:
 `b10x:connectors/credential-custody` (Connectors, `topology/ecosystem.yaml`). The four below have
-none; each is a `requires_capability` edge in `topology/unprovided.yaml`, and they are the input
-for weft's `epic:managed-needs` (`story:topology-hosting-needs`; `tests/it/topology_needs.rs` holds
-this list to that file).
+none; each is an edge in `topology/unprovided.yaml`, and they are the input for weft's
+`epic:managed-needs` (`story:topology-hosting-needs`).
 
 - `b10x:host/model-route`
 - `b10x:host/postgres-store`
 - `b10x:host/home-volume`
 - `b10x:host/egress`
+
+This list is a copy for readers; `topology/unprovided.yaml` is the source, held by
+`tests/it/topology_needs.rs`.

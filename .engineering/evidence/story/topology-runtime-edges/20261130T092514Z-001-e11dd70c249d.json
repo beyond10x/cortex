@@ -1,0 +1,12 @@
+{
+  "at": "2026-11-30T09:25:14Z",
+  "actor": "human:operator",
+  "artifact": "story:topology-runtime-edges",
+  "kind": "story",
+  "revision": 8,
+  "change": {
+    "change": "evidence",
+    "kind": "test_result",
+    "source": "after adversary fixes: cargo test --test main -- it::topology_ it::layout it::ci_scope: 24 passed, 0 failed, 0.10s; clippy -D warnings clean; topospec validate --strict topology/ecosystem.yaml exit 0"
+  }
+}
