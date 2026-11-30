@@ -19,6 +19,7 @@ and every secret belong to Connectors (`connectors` binary); extraction is a too
 | `crates/cortex-docs/` | generates and checks the derived files of the documentation site |
 | `website/` | the Docusaurus documentation site |
 | `examples/` | a complete spec file and its seed schema |
+| `topology/` | the TopoSpec (`topospec/0.1`) declaration of cortex's runtime coupling to EKR, Connectors and ESS; `tests/it/topology_edges.rs` holds its contracts, edges and versions to the EKR and ESS pins, so a pin bump changes `topology/systems/ekr.yaml` or `ess.yaml` too |
 | `.engineering/` | the AEP planning store |
 | `STATUS.md` | pass/fail against named targets, each row dated with the command it was read from |
 

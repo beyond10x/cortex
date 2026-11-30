@@ -2,7 +2,7 @@
 format: aep.planning-md/3
 id: story:topology-runtime-edges
 kind: story
-status: proposed
+status: active
 title: cortex's runtime contracts with EKR, Connectors and ESS are a TopoSpec declaration held to the pins
 relations:
 - decomposes: epic:weft-hosted-cortex
@@ -14,9 +14,10 @@ scope:
   path: tests/main.rs
 - confidence: cited
   path: topology
-revision: 7
+revision: 8
 transitions:
 - {from: "draft", to: "proposed", at: "2026-11-30T08:44:46Z", actor: "human:operator", revision: 5, decided_on: {"recorded":{"review_outcome":6}}}
+- {from: "proposed", to: "active", at: "2026-11-30T09:06:44Z", actor: "human:operator", revision: 8, decided_on: {"recorded":{"review_outcome":6}}}
 ---
 ## Outcome
 

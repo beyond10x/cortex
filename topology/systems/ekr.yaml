@@ -1,0 +1,18 @@
+schema: topospec/0.1
+systems:
+  - id: b10x:ekr
+    name: EKR
+    kind: runtime
+    domain: knowledge
+    layer: execution
+    lifecycle: incubating
+    owner: b10x:maintainers
+    purpose: Epistemic knowledge runtime
+    bindings:
+      - id: b10x:ekr/repository
+        kind: repository
+        locator: https://github.com/beyond10x/epistemic-knowledge-runtime
+    contracts:
+      - {id: b10x:ekr/cli, kind: cli, stability: unstable, reference: ekr@0.0.43}
+      - {id: b10x:ekr/extraction-document, kind: data_format, stability: unstable, reference: ekr.extraction-document/1}
+      - {id: b10x:ekr/session, kind: protocol, stability: unstable, reference: ekr-session@0.0.43}
