@@ -12,5 +12,7 @@ systems:
       - id: b10x:connectors/repository
         kind: repository
         locator: https://github.com/beyond10x/connectors
+    capabilities:
+      - {id: b10x:connectors/credential-custody, context: credentials}
     contracts:
       - {id: b10x:connectors/cli, kind: cli, stability: unstable, reference: connectors}

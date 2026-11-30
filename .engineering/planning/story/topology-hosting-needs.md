@@ -2,7 +2,7 @@
 format: aep.planning-md/3
 id: story:topology-hosting-needs
 kind: story
-status: proposed
+status: active
 title: What a hosted cortex needs from its host is declared as required capabilities
 relations:
 - decomposes: epic:weft-hosted-cortex
@@ -17,9 +17,10 @@ scope:
   path: tests/main.rs
 - confidence: cited
   path: topology
-revision: 6
+revision: 7
 transitions:
 - {from: "draft", to: "proposed", at: "2026-11-30T08:44:46Z", actor: "human:operator", revision: 4, decided_on: {"recorded":{"review_outcome":3}}}
+- {from: "proposed", to: "active", at: "2026-11-30T09:12:48Z", actor: "human:operator", revision: 7, decided_on: {"recorded":{"review_outcome":3}}}
 ---
 ## Outcome
 

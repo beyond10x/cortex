@@ -2,7 +2,8 @@
 //! and ESS as a TopoSpec `topospec/0.1` ecosystem, and this module holds it to the tree.
 //!
 //! - Every contract and edge the story names is declared, and every edge resolves to a declared
-//!   system or contract (TopoSpec's TS002, checked here because the gate has no `topospec`).
+//!   system, contract or capability (TopoSpec's TS002, checked here because the gate has no
+//!   `topospec`).
 //! - The EKR version of `b10x:ekr/cli` equals the version at each of the 7 EKR pin sites.
 //! - The ESS version of `b10x:ess/generate` equals `requires:` in `spec/ess-inputs.yaml`.
 //!
@@ -99,6 +100,7 @@ fn with(path: &str, text: String) -> impl Fn(&str) -> String {
 
 struct Declaration {
     systems: BTreeSet<String>,
+    capabilities: BTreeSet<String>,
     /// Contract id → its `reference`.
     contracts: BTreeMap<String, String>,
     /// Edge id → (target kind, target id).
@@ -120,6 +122,7 @@ fn declaration(read: &dyn Fn(&str) -> String) -> Result<Declaration, String> {
     let eco = yaml(read, ECOSYSTEM)?;
     let mut d = Declaration {
         systems: BTreeSet::new(),
+        capabilities: BTreeSet::new(),
         contracts: BTreeMap::new(),
         edges: BTreeMap::new(),
     };
@@ -137,6 +140,14 @@ fn declaration(read: &dyn Fn(&str) -> String) -> Result<Declaration, String> {
             .flatten()
         {
             d.systems.insert(text(system, "id"));
+            for capability in system
+                .get("capabilities")
+                .and_then(Value::as_sequence)
+                .into_iter()
+                .flatten()
+            {
+                d.capabilities.insert(text(capability, "id"));
+            }
             for contract in system
                 .get("contracts")
                 .and_then(Value::as_sequence)
@@ -230,6 +241,7 @@ fn check(read: &dyn Fn(&str) -> String) -> Vec<String> {
         let resolves = match kind.as_str() {
             "system" => d.systems.contains(target),
             "contract" => d.contracts.contains_key(target),
+            "capability" => d.capabilities.contains(target),
             _ => false,
         };
         if !resolves {

@@ -42,6 +42,15 @@ relationships:
     type: uses_contract
     source: {kind: system, id: b10x:cortex}
     target: {kind: contract, id: b10x:ess/generate}
+  - id: b10x:cortex-requires-credential-custody
+    type: requires_capability
+    source: {kind: system, id: b10x:cortex}
+    target: {kind: capability, id: b10x:connectors/credential-custody}
+    justification: >-
+      Every source credential and the PostgreSQL role's password reach cortex only through
+      Connectors. Provided by Connectors: beyond10x/connectors at
+      30456693df76b11d66a947138bf6d6b29884a0a6, README.md:279-282, credentials stay in the
+      platform's store, or a read-only mounted secret for a container with no keyring.
   - id: b10x:cortex-generated-from-ess
     type: generated_from
     source: {kind: system, id: b10x:cortex}
