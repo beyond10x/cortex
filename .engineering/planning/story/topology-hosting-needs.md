@@ -2,19 +2,31 @@
 format: aep.planning-md/3
 id: story:topology-hosting-needs
 kind: story
-status: draft
+status: proposed
 title: What a hosted cortex needs from its host is declared as required capabilities
 relations:
 - decomposes: epic:weft-hosted-cortex
 - serves: vision:self-updating-instances
 - depends_on: story:topology-runtime-edges
-revision: 1
+scope:
+- confidence: cited
+  path: .engineering/planning/epic/weft-hosted-cortex.md
+- confidence: inferred
+  path: tests/it/topology_needs.rs
+- confidence: cited
+  path: tests/main.rs
+- confidence: cited
+  path: topology
+revision: 6
+transitions:
+- {from: "draft", to: "proposed", at: "2026-11-30T08:44:46Z", actor: "human:operator", revision: 4, decided_on: {"recorded":{"review_outcome":3}}}
 ---
 ## Outcome
 
-What a placed cortex needs from its host is declared as `requires_capability` edges in
-`topology/cortex.yaml`, and the list of needs with no provider in the b10x topology is written for
-weft's planning.
+Each of the five needs a placed cortex has of its host is a `requires_capability` edge in exactly one
+of two declarations: `topology/ecosystem.yaml` when a declared system provides it, and
+`topology/unprovided.yaml` when none does. The needs with no provider are listed in
+`epic:weft-hosted-cortex` for weft's planning.
 
 ## Why
 
@@ -22,29 +34,43 @@ weft's planning.
 host". A need no host provides is found today only when `cortex create` or the first scheduled run
 fails on a placed instance. weft's `epic:managed-needs` provisions an instance's needs (PostgreSQL,
 credential custody, the model through a gateway) and needs them in a form it can read. TopoSpec
-resolves a capability ID (TS002, measured in the probe); TS008, provider resolution, is not built.
+resolves a capability ID (TS002, measured in the probe); TS008, provider resolution, is not built,
+and topospec's b10x fixture declares no capability on any system.
 
 ## Work
 
-- Add to `topology/cortex.yaml` one `requires_capability` edge per need: credential custody
-  (Connectors), a model route without interactive sign-in (a model gateway), a PostgreSQL store
-  (EKR's provider), a persistent home volume and network egress (the host). A need present only
-  for some instance specs (PostgreSQL) says so in the edge's `justification`, because `optional`
-  is not read by topospec 0.1.
-- Declare each capability on the system that provides it where one does; leave a need with no
-  provider unresolved in a second file, and write the list of such needs into the epic body.
-- Send that list to the weft maintainers for `epic:managed-needs`.
+- The five needs, by capability ID: `credential-custody`, `model-route` (a model call without
+  interactive sign-in), `postgres-store`, `home-volume` (a persistent volume for `$CORTEX_HOME`),
+  `egress` (network to the Connectors providers, the model or gateway, and PostgreSQL).
+- Provider criterion: a need is provided when a system of `topology/` declares the capability and
+  its repository, at a commit the capability's declaration names, has a document or code that
+  provides it, cited by path and line in the edge's `justification`. A need without such a citation
+  is unprovided. The PostgreSQL need is present only for specs whose `store` names `postgres`; its
+  `justification` says so, because `optional` is not read by topospec 0.1.
+- `topology/ecosystem.yaml` (from `story:topology-runtime-edges`) gains the edges of the provided
+  needs and the capability declarations on their providers.
+- `topology/unprovided.yaml`: an ecosystem file naming the same `systems/*.yaml` and holding only
+  the edges of the unprovided needs.
+- A module of `tests/it/` reads both files and fails when one of the five needs is in neither file
+  or in both. Its `mod` line in `tests/main.rs` is shared with
+  `story:upstream-workarounds-versioned`, which adds one too; whichever merges second rebases it.
+- Write the unprovided needs into `epic:weft-hosted-cortex` "What it needs from its host" and send
+  the list to the weft maintainers for `epic:managed-needs`.
 
 ## Acceptance
 
-- `topospec validate --strict` over `topology/cortex.yaml` exits 0 with every provided capability
-  declared, at a named topospec commit.
-- The second file, holding the needs with no provider, exits 2 with one TS002 line per such need,
-  and the epic body lists the same needs.
+- `topospec validate --strict --spec topology/ecosystem.yaml` exits 0 at a named topospec commit.
+- Each provided need's edge in `topology/ecosystem.yaml` has a `justification` naming a path, a line
+  and a commit.
+- `topospec validate --strict --spec topology/unprovided.yaml` exits 2 with one TS002 line per edge
+  in that file, and no other finding.
+- The epic body lists, by capability ID, the same needs `topology/unprovided.yaml` holds.
+- With one need's edge removed from both files, or copied into the other file, `task check` fails
+  naming the need; restored, it passes in under 5 s.
 
 ## Depends on
 
-`story:topology-runtime-edges`: the same file and its systems.
+`story:topology-runtime-edges`: the files and systems under `topology/`.
 
 ## Not in this story
 

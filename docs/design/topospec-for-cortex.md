@@ -34,9 +34,12 @@ are filed as draft stories; see [Filed](#filed).
   no edge from cortex to EKR or Connectors, and neither EKR nor Connectors is a system of the b10x
   fixture yet.
 - Every coupling cortex has to EKR, Connectors and the Claude CLI lives in prose and constants:
-  the EKR pin `0.0.43` is written in 7 files (`.github/workflows/check.yml:19`, `src/ekr.rs:72`,
-  `tests/common/mod.rs:20` and `:198`, `AGENTS.md:280-285`, `website/docs/commands.md:392`,
-  `website/docs/quickstart.md:46`), and the "Upstream facts the code works around" table of
+  the EKR pin `0.0.43` is the default of `cortex setup --ekr-version` (`src/main.rs:203`) and is
+  repeated at 6 more sites that decide what runs or what a user installs
+  (`.github/workflows/check.yml:19`, `tests/common/mod.rs:20` and `:198`, `AGENTS.md:280-285`,
+  `website/docs/commands.md:392`, `website/docs/quickstart.md:46`); 106 files outside
+  `.engineering/`, `generated/` and `CHANGELOG.md` name `0.0.43`, 85 of them test files under
+  `tests/it/` (`git grep -l`, 2026-11-30). The "Upstream facts the code works around" table of
   `AGENTS.md` cites EKR 0.0.30 (2 rows), 0.0.31 (1 row), 0.0.43 (1 row), `claude` 2.1.289 and
   ESS 0.59.0 to 0.98.0.
 - Pin moves are a large share of cortex's planning: 8 story slugs contain `pin`
@@ -83,19 +86,21 @@ upstream-facts table) and by whether TopoSpec adds something cortex cannot check
 - **Checks:** every contract cortex uses resolves to a contract its provider declares (TS002); the
   provider sees cortex as a consumer. Later, with `version_constraint` and the pin adapter of
   answer 2: the version cortex pins lies in the range the declaration states.
-- **Reads:** the EKR pin (`src/ekr.rs:72`, `.github/workflows/check.yml:19`), the contracts cortex
+- **Reads:** the EKR pin (`src/main.rs:203`, `.github/workflows/check.yml:19`), the contracts cortex
   calls (`ekr apply-extraction` and the document `ekr.extraction-document/1`, `ekr session`,
   `ekr view`, `ekr mcp`; `connectors connections launch`, `connectors invoke`; `claude -p` with its
   isolation flags, `AGENTS.md` hard rules), and cortex's own contracts (the CLI, the spec file
   `cortex.instance.InstanceSpec`, the ask service `cortex.ask`).
 - **Catches:** an EKR or Connectors change that renames or drops a contract cortex calls, seen in
   the upstream repository before release instead of in cortex's end-to-end tests after a pin
-  bump; a pin written in one of the 7 files and not the others.
+  bump; an EKR pin changed at one of its 7 sites and not the others.
 - **First experiment (one story):** `story:topology-runtime-edges`. cortex writes the declaration of
-  its own system, its 3 contracts and its 6 edges as a `topospec/0.1` file, `topology/cortex.yaml`;
-  a Rust test in cortex holds each version the file names to the pin in the code; the probe's
+  cortex, EKR, Connectors and ESS, 8 contracts and 8 edges, as `topology/ecosystem.yaml` and its
+  system files (the Claude CLI is left out: TopoSpec 0.1 refuses a system outside the `b10x`
+  qualifier, `TS-QUALIFIER`);
+  a Rust test in cortex holds each version the files name to the 7 EKR pin sites and the ESS pin; the probe's
   `topospec validate --strict` run (exit 0, and TS002 on a renamed contract) is recorded as the
-  story's evidence; the file is offered to topospec as cortex's part of `m1-inventory`.
+  story's evidence; the files are offered to topospec as cortex's part of `m1-inventory`.
 - **Serves the weft-hosting epic:** yes. The same edges are the list of binaries and versions a
   weft placement of cortex must provide (`epic:weft-hosted-cortex`, "What weft places").
 
@@ -111,8 +116,9 @@ upstream-facts table) and by whether TopoSpec adds something cortex cannot check
 - **Catches:** a need no host provides, found when the topology is validated instead of when
   `cortex create` or the first scheduled run fails on a placed instance; a new need added to cortex
   (a new store backend, a new model route) without a provider.
-- **First experiment (one story):** `story:topology-hosting-needs`. Extend `topology/cortex.yaml`
-  with the 5 `requires_capability` edges, validate it, and write which capabilities have no
+- **First experiment (one story):** `story:topology-hosting-needs`. Put each of the 5
+  `requires_capability` edges in `topology/ecosystem.yaml` when a declared system provides it (cited
+  by path, line and commit) or in `topology/unprovided.yaml` when none does, and write which have no
   provider in the b10x topology; that list is handed to weft's `epic:managed-needs`.
 - **Serves the weft-hosting epic:** yes, directly; it is the machine-readable form of that
   epic's host needs, and weft's `epic:managed-needs` provisions from such needs.
@@ -122,16 +128,17 @@ upstream-facts table) and by whether TopoSpec adds something cortex cannot check
 - **Checks:** each row of `AGENTS.md` "Upstream facts the code works around" names a contract of
   the declaration (idea 1) and the upstream version it was measured on; a pin newer than that
   version lists the rows to recheck.
-- **Reads:** the table in `AGENTS.md`, `topology/cortex.yaml`, the pins.
+- **Reads:** the table in `AGENTS.md`, `topology/`, the EKR pin and the ESS pin.
 - **Catches:** a workaround that outlived its cause, or one a pin bump broke, unseen today: 3 rows
   cite EKR 0.0.30 or 0.0.31 while the pin is 0.0.43, and nothing records whether they were checked
   again at 0.0.34 or 0.0.43. (`story:ekr-pin-0-0-43` removed one such row, the web-page evidence
   kind, `tests/it/review_ekr_pin.rs:1-3`.)
 - **First experiment (one story):** `story:upstream-workarounds-versioned`. A Rust test in cortex
-  reads the table and the declaration and fails when a row names no declared contract or a version
-  older than the pin without a "rechecked at" entry.
-- **Serves the weft-hosting epic:** partly: a hosted cortex is upgraded by weft, and the list of
-  rows to recheck is what a weft upgrade of the EKR it places has to clear.
+  reads the table and `topology/` and fails when a row names no declared contract (the `claude` row
+  is `external:claude`, compared to nothing) or a "checked at" version older than its pin; the 3 old
+  EKR rows are rechecked at 0.0.43.
+- **Serves the weft-hosting epic:** no; it is cortex maintenance. (A weft upgrade of the EKR it
+  places would read the same list, but the epic promises no such upgrade.)
 
 ### 4. weft hosts cortex without depending on it to build
 
@@ -168,10 +175,12 @@ which connection. Not filed.
 | story | idea | depends on |
 |---|---|---|
 | `story:topology-runtime-edges` | 1 | nothing |
-| `story:topology-hosting-needs` | 2 | `story:topology-runtime-edges` (same file) |
+| `story:topology-hosting-needs` | 2 | `story:topology-runtime-edges` (same files) |
 | `story:upstream-workarounds-versioned` | 3 | `story:topology-runtime-edges` (reads its contracts) |
 
-All three are drafts under `epic:weft-hosted-cortex`, which ideas 1 and 2 serve directly.
+The first two are drafts under `epic:weft-hosted-cortex`; the third serves
+`vision:self-updating-instances` directly. Each went through the four plan critics (records
+`review-result:topology-stories-*-round-*`).
 
 ## Appendix: the probe declaration
 
