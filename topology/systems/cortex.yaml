@@ -1,0 +1,18 @@
+schema: topospec/0.1
+systems:
+  - id: b10x:cortex
+    name: Cortex
+    kind: runtime
+    domain: knowledge
+    layer: composition
+    lifecycle: incubating
+    owner: b10x:maintainers
+    purpose: Evidence-backed knowledge systems
+    bindings:
+      - id: b10x:cortex/repository
+        kind: repository
+        locator: https://github.com/beyond10x/cortex
+    contracts:
+      - {id: b10x:cortex/cli, kind: cli, stability: unstable, reference: cortex}
+      - {id: b10x:cortex/instance-spec, kind: data_format, stability: unstable, reference: cortex.instance.InstanceSpec}
+      - {id: b10x:cortex/ask, kind: service_api, stability: unstable, reference: cortex.ask}

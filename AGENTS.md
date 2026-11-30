@@ -19,6 +19,7 @@ and every secret belong to Connectors (`connectors` binary); extraction is a too
 | `crates/cortex-docs/` | generates and checks the derived files of the documentation site |
 | `website/` | the Docusaurus documentation site |
 | `examples/` | a complete spec file and its seed schema |
+| `topology/` | the TopoSpec (`topospec/0.1`) declaration of cortex's runtime coupling to EKR, Connectors and ESS; `tests/it/topology_edges.rs` holds its contracts, edges and versions to the EKR and ESS pins, so a pin bump changes `topology/systems/ekr.yaml` or `ess.yaml` too; `topology/unprovided.yaml` holds the host needs no declared system provides (`tests/it/topology_needs.rs`) |
 | `.engineering/` | the AEP planning store |
 | `STATUS.md` | pass/fail against named targets, each row dated with the command it was read from |
 
@@ -277,12 +278,14 @@ this repository and published by the organisation's reusable workflow.
   `worktree finish --discard-cache --archive <tree>`, so its build cache goes with it. Check
   `df -h /` first; do not start a build with less than 10 GB free. Before a test run counts as
   evidence for a tree, check that the test names it printed exist there (`cargo test -- --list`).
-- The end-to-end tests run a real `ekr` (`CORTEX_TEST_EKR`, default the 0.0.43 binary under
-  `~/.cache/cortex/bin/0.0.43/bin/ekr`, where `cortex setup` puts it) with stand-in
+- The end-to-end tests run a real `ekr` (`CORTEX_TEST_EKR`, default the binary of the EKR pin under
+  `~/.cache/cortex/bin/<pin>/bin/ekr`, where `cortex setup` puts it; `<pin>` is the default of
+  `cortex setup --ekr-version`, `src/main.rs`, and the version of `b10x:ekr/cli` in
+  `topology/systems/ekr.yaml`) with stand-in
   `connectors`, `claude` and `systemctl`. A missing `ekr` fails them; it never skips them. When that file is missing, build
   `ekr` as CI does into the tree,
-  `cargo install --locked --git https://github.com/beyond10x/epistemic-knowledge-runtime --tag 0.0.43 --bin ekr --root target/ekr-0.0.43 ekr`,
-  and set `CORTEX_TEST_EKR` to the absolute path of `target/ekr-0.0.43/bin/ekr`.
+  `cargo install --locked --git https://github.com/beyond10x/epistemic-knowledge-runtime --tag <pin> --bin ekr --root target/ekr-<pin> ekr`,
+  and set `CORTEX_TEST_EKR` to the absolute path of `target/ekr-<pin>/bin/ekr`.
 - After a site change, `task website` must build; it fails on a broken link or anchor.
 
 ## Cutting a release

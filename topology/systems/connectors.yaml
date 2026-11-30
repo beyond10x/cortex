@@ -1,0 +1,18 @@
+schema: topospec/0.1
+systems:
+  - id: b10x:connectors
+    name: Connectors
+    kind: runtime
+    domain: infrastructure
+    layer: execution
+    lifecycle: incubating
+    owner: b10x:maintainers
+    purpose: Provider integrations and the custody of their credentials
+    bindings:
+      - id: b10x:connectors/repository
+        kind: repository
+        locator: https://github.com/beyond10x/connectors
+    capabilities:
+      - {id: b10x:connectors/credential-custody, context: credentials}
+    contracts:
+      - {id: b10x:connectors/cli, kind: cli, stability: unstable, reference: connectors}

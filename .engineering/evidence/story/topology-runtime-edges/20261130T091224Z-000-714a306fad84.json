@@ -1,0 +1,13 @@
+{
+  "at": "2026-11-30T09:12:24Z",
+  "actor": "human:operator",
+  "artifact": "story:topology-runtime-edges",
+  "kind": "story",
+  "revision": 8,
+  "change": {
+    "change": "evidence",
+    "kind": "test_result",
+    "source": "topospec validate --strict --spec topology/ecosystem.yaml: exit 0; with b10x:cortex-uses-ekr-session retargeted to b10x:ekr/stage: TS002, exit 2 (topospec built from beyond10x/topospec 4b30247402a54855dd1180fe21e7e5587f0de909)",
+    "reference": "https://github.com/beyond10x/topospec/commit/4b30247402a54855dd1180fe21e7e5587f0de909"
+  }
+}

@@ -1,0 +1,40 @@
+schema: topospec/0.1
+ecosystem:
+  id: b10x
+  name: beyond10x
+  purpose: What a placed cortex needs that no system of topology/ provides yet
+system_files:
+  - systems/cortex.yaml
+  - systems/ekr.yaml
+  - systems/connectors.yaml
+  - systems/ess.yaml
+relationships:
+  - id: b10x:cortex-requires-model-route
+    type: requires_capability
+    source: {kind: system, id: b10x:cortex}
+    target: {kind: capability, id: b10x:host/model-route}
+    justification: >-
+      Extraction calls a model with no interactive sign-in: the model gateway the instance spec
+      names, or the unattended credential path. No declared system provides a gateway.
+  - id: b10x:cortex-requires-postgres-store
+    type: requires_capability
+    source: {kind: system, id: b10x:cortex}
+    target: {kind: capability, id: b10x:host/postgres-store}
+    justification: >-
+      Only for an instance spec whose store names postgres: a PostgreSQL database for EKR's
+      provider tables (`ekr postgres-schema` provisions the tables, not the database). No declared
+      system provides the database.
+  - id: b10x:cortex-requires-home-volume
+    type: requires_capability
+    source: {kind: system, id: b10x:cortex}
+    target: {kind: capability, id: b10x:host/home-volume}
+    justification: >-
+      A persistent volume for $CORTEX_HOME: checkpoints, registry, lock, runs, snapshots, log and
+      metrics. No declared system provides one.
+  - id: b10x:cortex-requires-egress
+    type: requires_capability
+    source: {kind: system, id: b10x:cortex}
+    target: {kind: capability, id: b10x:host/egress}
+    justification: >-
+      Network to the Connectors providers each source reads, to the model or its gateway, and to
+      PostgreSQL; nothing else. No declared system provides it.

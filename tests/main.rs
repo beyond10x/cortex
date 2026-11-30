@@ -139,6 +139,8 @@ mod it {
     mod structured_value_kinds_adv;
     mod supersession;
     mod token_budget;
+    mod topology_edges;
+    mod topology_needs;
     mod unattended;
     mod unit_homes;
     mod unit_homes_adversary;
